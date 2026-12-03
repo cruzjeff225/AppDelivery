@@ -20,6 +20,14 @@ const findByEmail = async (email) => {
   return rows[0] || null;
 };
 
+const findByRole = async (role) => {
+  const { rows } = await pool.query(
+    'SELECT id, name, email, phone, role, created_at FROM users WHERE role = $1 ORDER BY name',
+    [role]
+  );
+  return rows;
+};
+
 const create = async ({ name, email, phone, password, role = 'customer' }) => {
   const { rows } = await pool.query(
     'INSERT INTO users (name, email, phone, password, role) VALUES ($1,$2,$3,$4,$5) RETURNING id, name, email, phone, role, created_at',
@@ -49,4 +57,4 @@ const remove = async (id) => {
   return rows[0] || null;
 };
 
-module.exports = { findAll, findById, findByEmail, create, update, remove };
+module.exports = { findAll, findById, findByEmail, findByRole, create, update, remove };

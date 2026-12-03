@@ -3,7 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const request = require('supertest');
 
-jest.mock('../src/infrastructure/config/database.config', () => ({ getClient: jest.fn() }));
+jest.mock('../src/infrastructure/config/database.config', () => ({ getClient: jest.fn(), query: jest.fn() }));
 process.env.JWT_SECRET = 'order-status-test-secret-only';
 const database = require('../src/infrastructure/config/database.config');
 const jwtService = require('../src/infrastructure/security/jwt.service');
@@ -25,6 +25,7 @@ beforeAll(async () => {
     await db.exec(fs.readFileSync(path.join(migrations, file), 'utf8'));
   }
   database.getClient.mockImplementation(async () => ({ query: (sql, values) => db.query(sql, values), release() {} }));
+  database.query.mockImplementation((sql, values) => db.query(sql, values));
 }, 30000);
 
 beforeEach(async () => {
@@ -148,4 +149,59 @@ test('customers and anonymous users cannot use the monitoring endpoints', async 
   expect((await setStatus(1, 'PAGADO', customer)).status).toBe(403);
   expect((await request(app).get('/api/orders/99').set('Authorization', admin)).status).toBe(404);
   expect((await request(app).get('/api/orders/abc').set('Authorization', admin)).status).toBe(400);
+});
+
+test('admin dashboard stats reflect real orders (RF-13) and are admin-only', async () => {
+  const stats = await request(app).get('/api/orders/stats').set('Authorization', admin);
+  expect(stats.status).toBe(200);
+  expect(stats.body.totals).toMatchObject({ orders: 1, delivered: 0, revenue: 25.1 });
+  expect(stats.body.topProducts).toEqual([{ product_name: 'Pizza', units: 2, revenue: 22.6 }]);
+  expect(stats.body.salesByDay).toHaveLength(1);
+  expect(stats.body.salesByDay[0]).toMatchObject({ orders: 1, revenue: 25.1 });
+
+  // Un pedido entregado cuenta como entregado; uno cancelado sale de las ventas.
+  await setStatus(1, 'PAGADO');
+  await setStatus(1, 'EN_PREPARACION');
+  await setStatus(1, 'EN_CAMINO');
+  await setStatus(1, 'ENTREGADO');
+  const after = await request(app).get('/api/orders/stats').set('Authorization', admin);
+  expect(after.body.totals).toMatchObject({ orders: 1, delivered: 1 });
+
+  expect((await request(app).get('/api/orders/stats').set('Authorization', rider)).status).toBe(403);
+});
+
+const assign = (id, deliveryUserId, as = admin) =>
+  request(app).patch(`/api/orders/${id}/assign`).set('Authorization', as).send({ deliveryUserId });
+
+test('admin assigns a rider to a ready order (RF-12) and only admin can do it', async () => {
+  // Lista de repartidores: solo el administrador la ve.
+  const couriers = await request(app).get('/api/orders/couriers').set('Authorization', admin);
+  expect(couriers.status).toBe(200);
+  expect(couriers.body.map((c) => c.name)).toEqual(['Rider', 'Rider 2']);
+  expect((await request(app).get('/api/orders/couriers').set('Authorization', rider)).status).toBe(403);
+
+  await setStatus(1, 'PAGADO');
+  const assigned = await assign(1, 3);
+  expect(assigned.status).toBe(200);
+  expect(assigned.body).toMatchObject({ delivery_user_id: 3, delivery_name: 'Rider' });
+
+  // Un repartidor no puede asignar; el administrador sí.
+  expect((await assign(1, 4, rider)).status).toBe(403);
+  // El usuario destino debe ser un repartidor (el id 1 es cliente) y la orden debe existir.
+  expect((await assign(1, 1)).status).toBe(404);
+  expect((await assign(99, 3)).status).toBe(404);
+});
+
+test('a rider assigned by the admin owns the delivery; others cannot touch it (RF-12)', async () => {
+  await setStatus(1, 'PAGADO');
+  await setStatus(1, 'EN_PREPARACION');
+  expect((await assign(1, 4)).status).toBe(200); // asignado al Rider 2
+
+  // El repartidor no asignado ya no ve ni puede mover el pedido.
+  expect((await request(app).get('/api/orders').set('Authorization', rider)).body).toEqual([]);
+  expect((await setStatus(1, 'EN_CAMINO', rider)).status).toBe(404);
+  expect((await setStatus(1, 'EN_CAMINO', otherRider)).status).toBe(200);
+
+  // Ya en camino, no se puede reasignar.
+  expect((await assign(1, 3)).status).toBe(409);
 });

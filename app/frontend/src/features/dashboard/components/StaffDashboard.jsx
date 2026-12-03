@@ -4,6 +4,7 @@ import { ClipboardList, Settings, Users, Package, ChevronRight } from 'lucide-re
 import { useAuth } from '../../auth/hooks/use-auth';
 import { getOrders } from '../../orders/order.service';
 import { ORDER_STATUS } from '../../orders/order-status';
+import AdminStats from './AdminStats';
 
 // Estados que cada rol sigue en su resumen (coinciden con lo que ve en el panel de monitoreo).
 const METRICS = {
@@ -56,6 +57,9 @@ export default function StaffDashboard() {
 
   return (
     <div className="dashboard-page">
+      {/* RF-13: panel estadístico con datos reales, solo para el administrador. */}
+      {role === 'admin' && <AdminStats />}
+
       <div className="reference-metrics-grid">
         {metrics.map((metric) => (
           <div key={metric.status} className="ref-metric-card">

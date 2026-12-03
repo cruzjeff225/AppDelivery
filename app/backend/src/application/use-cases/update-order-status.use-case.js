@@ -1,5 +1,6 @@
 const NotFoundError = require('../../domain/errors/NotFoundError');
 const orderRepository = require('../../infrastructure/repositories/order.repository');
+const events = require('../../infrastructure/realtime/event-bus');
 const { toEntity } = require('./order-view');
 const getOrderUseCase = require('./get-order.use-case');
 
@@ -23,7 +24,14 @@ class UpdateOrderStatusUseCase {
         restock: order.requiresRestock(),
       };
     });
-    return getOrderUseCase.execute(orderId, actor);
+    const updated = await getOrderUseCase.execute(orderId, actor);
+    events.publish('order.status-changed', {
+      order: updated,
+      ownerId: updated.user_id,
+      status: updated.status,
+      changedBy: actor.id,
+    });
+    return updated;
   }
 }
 

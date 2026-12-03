@@ -29,8 +29,6 @@ class AddressRepository {
       isDefault: row.is_default,
       createdAt: row.created_at,
       updatedAt: row.updated_at,
-      receiverName: row.receiver_name,
-      receiverPhone: row.receiver_phone,
     });
   }
 

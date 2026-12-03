@@ -109,6 +109,22 @@ class Order {
   }
 
   /**
+   * Asignación de repartidor por el administrador (RF-12). Solo se puede vincular
+   * un repartidor a un pedido pagado o en preparación (listo para despacho), antes
+   * de que salga a ruta. La verificación de que el usuario destino es realmente un
+   * repartidor la hace el caso de uso (es una regla de infraestructura).
+   */
+  assignTo(deliveryUserId, actor) {
+    if (actor.role !== 'admin') {
+      throw new ForbiddenError('Solo el administrador puede asignar repartidores.');
+    }
+    if (this.status !== STATUS.PAGADO && this.status !== STATUS.EN_PREPARACION) {
+      throw new ConflictError(`No se puede asignar un repartidor a un pedido en estado "${LABELS[this.status]}".`);
+    }
+    this.deliveryUserId = deliveryUserId;
+  }
+
+  /**
    * Al cancelar, la mercadería aún no salió de tienda y debe volver al inventario.
    */
   requiresRestock() {

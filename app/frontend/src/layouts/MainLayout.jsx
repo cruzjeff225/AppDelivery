@@ -14,7 +14,6 @@ import {
   Bell,
   Menu,
   X,
-  ChevronRight,
   Truck,
   LogIn,
   LogOut,
