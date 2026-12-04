@@ -1,0 +1,23 @@
+.modal--confirm {
+  max-width: 400px;
+}
+
+.modal__body-confirm {
+  padding: 16px 24px;
+  font-size: 0.9rem;
+  color: #475569;
+  line-height: 1.5;
+}
+
+.modal__btn--danger {
+  background: #ef4444;
+  color: #fff;
+}
+
+.modal__btn--danger:hover {
+  background: #dc2626;
+}
+
+.modal--confirm .modal__actions {
+  padding: 16px 24px 24px;
+}
