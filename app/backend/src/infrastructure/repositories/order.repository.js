@@ -178,4 +178,76 @@ const changeStatus = (id, changedBy, decide) => withClient(async (client) => {
   }
 });
 
-module.exports = { create, list, findById, changeStatus };
+/**
+ * Vincula un repartidor a un pedido (RF-12). Bloquea la fila, deja que `decide`
+ * valide la regla de dominio y persiste el delivery_user_id de forma atómica.
+ * `decide(row)` devuelve { deliveryUserId }.
+ */
+const assign = (id, changedBy, decide) => withClient(async (client) => {
+  try {
+    await client.query('BEGIN');
+    const { rows: [row] } = await client.query('SELECT * FROM orders WHERE id = $1 FOR UPDATE', [id]);
+    const result = decide(row || null);
+    await client.query(
+      'UPDATE orders SET delivery_user_id = $1, updated_at = NOW() WHERE id = $2',
+      [result.deliveryUserId, id]
+    );
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  }
+});
+
+/**
+ * Métricas para el dashboard administrativo (RF-13): totales, ventas por día de
+ * los últimos 7 días y productos más vendidos. Los pedidos cancelados se excluyen
+ * de las ventas. Los montos se devuelven como números (float) listos para graficar.
+ */
+const stats = () => withClient(async (client) => {
+  const { rows: [totals] } = await client.query(`
+    SELECT
+      COUNT(*) FILTER (WHERE status <> 'CANCELADO')::int AS orders,
+      COUNT(*) FILTER (WHERE status = 'ENTREGADO')::int AS delivered,
+      COALESCE(SUM(total) FILTER (WHERE status <> 'CANCELADO'), 0)::float8 AS revenue
+    FROM orders`);
+
+  const { rows: byStatus } = await client.query(
+    `SELECT status, COUNT(*)::int AS count FROM orders GROUP BY status`
+  );
+
+  const { rows: salesByDay } = await client.query(`
+    SELECT to_char(created_at::date, 'YYYY-MM-DD') AS day,
+           COUNT(*)::int AS orders,
+           COALESCE(SUM(total), 0)::float8 AS revenue
+    FROM orders
+    WHERE status <> 'CANCELADO' AND created_at >= (CURRENT_DATE - INTERVAL '6 days')
+    GROUP BY created_at::date
+    ORDER BY created_at::date`);
+
+  const { rows: topProducts } = await client.query(`
+    SELECT oi.product_name,
+           SUM(oi.quantity)::int AS units,
+           COALESCE(SUM(oi.total), 0)::float8 AS revenue
+    FROM order_items oi
+    JOIN orders o ON o.id = oi.order_id
+    WHERE o.status <> 'CANCELADO'
+    GROUP BY oi.product_name
+    ORDER BY units DESC, revenue DESC
+    LIMIT 5`);
+
+  const orders = totals.orders || 0;
+  return {
+    totals: {
+      orders,
+      delivered: totals.delivered || 0,
+      revenue: totals.revenue || 0,
+      avgTicket: orders ? totals.revenue / orders : 0,
+    },
+    byStatus: Object.fromEntries(byStatus.map((r) => [r.status, r.count])),
+    salesByDay,
+    topProducts,
+  };
+});
+
+module.exports = { create, list, findById, changeStatus, assign, stats };

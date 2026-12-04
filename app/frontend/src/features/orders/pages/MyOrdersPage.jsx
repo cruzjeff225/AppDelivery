@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Eye, Package, RefreshCw } from 'lucide-react';
 import { useSileoNotification } from '../../../context/SileoNotificationContext';
 import { getMyOrders, getOrder } from '../order.service';
+import { useOrderEvents } from '../hooks/use-order-events';
 import { apiErrorMessage, formatDateTime, formatMoney } from '../order-format';
 import OrderStatusBadge from '../components/OrderStatusBadge';
 import OrderProgress from '../components/OrderProgress';
@@ -36,6 +37,9 @@ export default function MyOrdersPage() {
     return () => clearInterval(timer);
   }, [loadOrders]);
 
+  // Tiempo real (C3 / RF-07): el cliente ve el avance de su pedido al instante.
+  useOrderEvents(() => loadOrders({ silent: true }));
+
   const openDetail = async (order) => {
     try {
       setDetail(await getOrder(order.id));
@@ -50,7 +54,7 @@ export default function MyOrdersPage() {
         <div>
           <h2 className="page-header__title">Mis pedidos</h2>
           <p className="page-header__subtitle">
-            Sigue el estado de tus pedidos. Esta página se actualiza sola cada 30 segundos.
+            Sigue el estado de tus pedidos. Esta página se actualiza en tiempo real.
           </p>
         </div>
 

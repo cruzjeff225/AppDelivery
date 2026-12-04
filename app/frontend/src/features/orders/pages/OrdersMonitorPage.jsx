@@ -3,7 +3,8 @@ import { RefreshCw, Eye, XCircle, ArrowRight } from 'lucide-react';
 import { CleanModal } from '../../../components/CleanModal';
 import { useAuth } from '../../auth/hooks/use-auth';
 import { useSileoNotification } from '../../../context/SileoNotificationContext';
-import { getOrders, getOrder, updateOrderStatus } from '../order.service';
+import { getOrders, getOrder, updateOrderStatus, getCouriers, assignCourier } from '../order.service';
+import { useOrderEvents } from '../hooks/use-order-events';
 import { ORDER_STATUS, statusLabel } from '../order-status';
 import { apiErrorMessage as errorMessage, formatDateTime as dateTime, formatMoney as money } from '../order-format';
 import OrderStatusBadge from '../components/OrderStatusBadge';
@@ -30,6 +31,7 @@ export default function OrdersMonitorPage() {
   const [updatingId, setUpdatingId] = useState(null);
   const [toCancel, setToCancel] = useState(null);
   const [detail, setDetail] = useState(null);
+  const [couriers, setCouriers] = useState([]);
   const requestId = useRef(0);
   // El contexto crea showError en cada render; la ref evita recargar al mostrar un aviso.
   const showErrorRef = useRef(showError);
@@ -58,6 +60,32 @@ export default function OrdersMonitorPage() {
     const timer = setInterval(() => loadOrders({ silent: true }), REFRESH_MS);
     return () => clearInterval(timer);
   }, [loadOrders]);
+
+  // Tiempo real (C3): recarga inmediata al llegar un evento de pedido; el polling
+  // de 30 s queda como respaldo si el WebSocket no está disponible.
+  useOrderEvents(() => loadOrders({ silent: true }));
+
+  // RF-12: el administrador carga una vez la lista de repartidores para asignar.
+  useEffect(() => {
+    if (!isAdmin) return;
+    getCouriers()
+      .then(setCouriers)
+      .catch(() => showErrorRef.current('No se pudieron cargar los repartidores.'));
+  }, [isAdmin]);
+
+  const assign = async (order, deliveryUserId) => {
+    setUpdatingId(order.id);
+    try {
+      const updated = await assignCourier(order.id, deliveryUserId);
+      showSuccess(`Pedido #${order.id} asignado a ${updated.delivery_name}`);
+      if (detail?.id === order.id) setDetail(updated);
+      await loadOrders({ silent: true });
+    } catch (err) {
+      showError(errorMessage(err, 'No se pudo asignar el repartidor.'));
+    } finally {
+      setUpdatingId(null);
+    }
+  };
 
   const changeStatus = async (order, status) => {
     setUpdatingId(order.id);
@@ -144,7 +172,7 @@ export default function OrdersMonitorPage() {
           ))}
         {lastUpdated && (
           <span style={{ marginLeft: 'auto' }}>
-            Actualizado {lastUpdated.toLocaleTimeString('es-SV')} · se refresca cada 30 s
+            Actualizado {lastUpdated.toLocaleTimeString('es-SV')} · en tiempo real
           </span>
         )}
       </div>
@@ -205,6 +233,23 @@ export default function OrdersMonitorPage() {
                         <div style={{ color: '#64748b', fontSize: '0.75rem', marginTop: '4px' }}>
                           Repartidor: {order.delivery_name}
                         </div>
+                      )}
+                      {isAdmin && (order.status === 'PAGADO' || order.status === 'EN_PREPARACION') && (
+                        <select
+                          className="input input--sm"
+                          style={{ marginTop: '6px', maxWidth: '170px' }}
+                          value={order.delivery_user_id || ''}
+                          disabled={updatingId === order.id || couriers.length === 0}
+                          onChange={(e) => e.target.value && assign(order, e.target.value)}
+                          aria-label={`Asignar repartidor al pedido ${order.id}`}
+                        >
+                          <option value="">
+                            {couriers.length ? 'Asignar repartidor…' : 'Sin repartidores'}
+                          </option>
+                          {couriers.map((c) => (
+                            <option key={c.id} value={c.id}>{c.name}</option>
+                          ))}
+                        </select>
                       )}
                     </td>
                     <td>

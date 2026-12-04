@@ -28,3 +28,21 @@ export async function updateOrderStatus(id, status) {
   const { data } = await api.patch(`/orders/${id}/status`, { status });
   return data;
 }
+
+// RF-12: repartidores activos disponibles para asignación (solo administrador).
+export async function getCouriers() {
+  const { data } = await api.get('/orders/couriers');
+  return data;
+}
+
+// RF-12: el administrador vincula una orden lista para despacho a un repartidor.
+export async function assignCourier(id, deliveryUserId) {
+  const { data } = await api.patch(`/orders/${id}/assign`, { deliveryUserId: Number(deliveryUserId) });
+  return data;
+}
+
+// RF-13: métricas del dashboard administrativo (ventas diarias, productos populares, totales).
+export async function getOrderStats() {
+  const { data } = await api.get('/orders/stats');
+  return data;
+}

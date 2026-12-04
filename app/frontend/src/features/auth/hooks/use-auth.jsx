@@ -1,5 +1,6 @@
 import { createContext, useContext, useState } from 'react';
 import { authService } from '../services/auth.service';
+import { connectSocket, disconnectSocket } from '../../../services/socket';
 
 const AuthContext = createContext(null);
 
@@ -26,10 +27,12 @@ export function AuthProvider({ children }) {
     localStorage.setItem('userId', String(data.user.id));
     setToken(data.token);
     setUser(data.user);
+    connectSocket(); // Abre la conexión de tiempo real con el nuevo token.
     return data.user;
   };
 
   const logout = () => {
+    disconnectSocket(); // Cierra la conexión de tiempo real.
     localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem(USER_KEY);
     localStorage.removeItem('userId');
