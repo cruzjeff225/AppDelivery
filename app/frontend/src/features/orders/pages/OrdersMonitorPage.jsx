@@ -9,6 +9,7 @@ import { ORDER_STATUS, statusLabel } from '../order-status';
 import { apiErrorMessage as errorMessage, formatDateTime as dateTime, formatMoney as money } from '../order-format';
 import OrderStatusBadge from '../components/OrderStatusBadge';
 import OrderDetailModal from '../components/OrderDetailModal';
+import CourierSelect from '../components/CourierSelect';
 
 const REFRESH_MS = 30000;
 
@@ -205,6 +206,7 @@ export default function OrdersMonitorPage() {
             ) : (
               orders.map((order) => {
                 const address = order.delivery_address || {};
+                const canAssign = isAdmin && (order.status === 'PAGADO' || order.status === 'EN_PREPARACION');
                 return (
                   <tr key={order.id}>
                     <td>
@@ -229,27 +231,19 @@ export default function OrdersMonitorPage() {
                     </td>
                     <td>
                       <OrderStatusBadge status={order.status} />
-                      {order.delivery_name && (
+                      {order.delivery_name && !canAssign && (
                         <div style={{ color: '#64748b', fontSize: '0.75rem', marginTop: '4px' }}>
                           Repartidor: {order.delivery_name}
                         </div>
                       )}
-                      {isAdmin && (order.status === 'PAGADO' || order.status === 'EN_PREPARACION') && (
-                        <select
-                          className="input input--sm"
-                          style={{ marginTop: '6px', maxWidth: '170px' }}
-                          value={order.delivery_user_id || ''}
-                          disabled={updatingId === order.id || couriers.length === 0}
-                          onChange={(e) => e.target.value && assign(order, e.target.value)}
-                          aria-label={`Asignar repartidor al pedido ${order.id}`}
-                        >
-                          <option value="">
-                            {couriers.length ? 'Asignar repartidor…' : 'Sin repartidores'}
-                          </option>
-                          {couriers.map((c) => (
-                            <option key={c.id} value={c.id}>{c.name}</option>
-                          ))}
-                        </select>
+                      {canAssign && (
+                        <CourierSelect
+                          couriers={couriers}
+                          value={order.delivery_user_id}
+                          disabled={updatingId === order.id}
+                          onSelect={(courierId) => assign(order, courierId)}
+                          label={`Asignar repartidor al pedido ${order.id}`}
+                        />
                       )}
                     </td>
                     <td>
