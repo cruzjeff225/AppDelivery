@@ -34,7 +34,7 @@ archivos subidos, el código fuente y los secretos de configuración.
 | Medida | Estado |
 |--------|--------|
 | Respaldo manual con `pg_dump` + restauración verificada | **Hecho** (2026-12-05, ver bitácora §9) |
-| Respaldo diario automático (`.github/workflows/backup.yml`) | **Configurado, pendiente de activar**: requiere los secretos `DATABASE_URL` y `BACKUP_PASSPHRASE` y una primera ejecución |
+| Respaldo diario automático (`.github/workflows/backup.yml`) | **Configurado y probado**: secretos `DATABASE_URL` y `BACKUP_PASSPHRASE` creados; primera ejecución exitosa el 2026-12-05 y artefacto cifrado verificado. Corre a diario desde que el workflow esté en `main` |
 | Respaldos gestionados / PITR de Supabase | **Dependen del plan**; verificar en Database → Backups. El plan gratuito no los incluye |
 | Regla 3-2-1 | **Parcial**: hoy hay copias en equipos del equipo; falta la copia fuera de sitio (Drive privado) |
 | Imágenes de productos | Solo en los equipos que las cargaron; se respaldan con copia manual del directorio `uploads/` |
@@ -162,7 +162,7 @@ Se registra cada respaldo y cada prueba de restauración:
 |-------|--------------------|--------|-----------|-----------|-------------|
 | 2026-12-05 | Manual (`pg_dump -n public -Fc`) | 193 KB | Equipo del responsable (`backups_appdelivery/`) | Sí: restaurado en PostgreSQL local, conteos idénticos a origen | Jefferson Cruz |
 | 2026-12-05 | Manual, simulacro (`scripts/dr/simulacro.js`) | 193 KB | Equipo del responsable | Sí: mismas tablas y total de pedidos | Jefferson Cruz |
-| (pendiente) | Auto (`backup.yml`) | — | Artefacto cifrado de Actions | Pendiente de primera ejecución | — |
+| 2026-12-05 | Auto (`backup.yml`, primera ejecución) | 46 KB cifrado | Artefacto cifrado de Actions (30 días) | Sí: descifrado con la frase y contenido listado con `pg_restore -l` (incluye `audit_log`) | Jefferson Cruz |
 
 ---
 
@@ -187,7 +187,7 @@ Se registra cada respaldo y cada prueba de restauración:
 
 ### Resumen para la defensa
 - **Qué respaldamos:** base de datos, imágenes, código y secretos (regla 3-2-1; hoy parcial).
-- **Cada cuánto:** objetivo diario automatizado (workflow listo, pendiente de activar) + copia manual antes de cada entrega.
+- **Cada cuánto:** diario automatizado (workflow probado; el cron corre cuando esté en `main`) + copia manual antes de cada entrega.
 - **Cuánto podemos perder:** ≤ 24 h con el diario activo; ≤ 5 min solo con PITR del plan → **RPO**.
 - **En cuánto volvemos:** ≤ 2 h → **RTO**.
 - **Cómo restauramos:** PITR/respaldo gestionado o `pg_dump`/`pg_restore`, con
