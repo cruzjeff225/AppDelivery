@@ -17,7 +17,12 @@ const migrations = path.join(__dirname, '../src/infrastructure/database/migratio
 const migration = (file) => fs.readFileSync(path.join(migrations, file), 'utf8');
 const product = { category_id: 1, name: 'Pizza', price: '4.75' };
 
-beforeEach(() => database.query.mockReset());
+beforeEach(() => {
+  database.query.mockReset();
+  database.getClient.mockReset();
+  // Las escrituras del administrador van en una transacción atribuida al usuario (auditoría).
+  database.getClient.mockImplementation(async () => ({ query: (...args) => database.query(...args), release: jest.fn() }));
+});
 
 test.each([['0'], [0], ['-1'], ['abc'], ['']])('product price %j is rejected', (price) => {
   expect(productValidator.validate({ ...product, price })).toEqual([expect.stringMatching(/^price:/)]);
@@ -47,7 +52,8 @@ test('a partial product update with valid data reaches the repository', async ()
   database.query.mockResolvedValue({ rows: [{ id: 1, name: 'Pizza grande' }] });
   const response = await request(app).put('/api/products/1').set('Authorization', admin).send({ name: 'Pizza grande' });
   expect(response.status).toBe(200);
-  expect(database.query).toHaveBeenCalledTimes(1);
+  expect(database.query).toHaveBeenCalledWith(expect.stringContaining('UPDATE products'), expect.any(Array));
+  expect(database.query).toHaveBeenCalledWith(expect.stringContaining('set_config'), ['1']);
 });
 
 test.each([[''], ['   '], ['a'], ['x'.repeat(101)], [null]])('category name %j is rejected on create and edit', (name) => {

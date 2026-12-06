@@ -1,4 +1,5 @@
 const pool = require('../config/database.config');
+const { queryAs } = require('../database/audit-context');
 
 const findAll = async () => {
   const { rows } = await pool.query(
@@ -15,16 +16,16 @@ const findById = async (id) => {
   return rows[0] || null;
 };
 
-const create = async ({ name, description }) => {
-  const { rows } = await pool.query(
+const create = async ({ name, description }, actorId) => {
+  const { rows } = await queryAs(actorId, 
     'INSERT INTO categories (name, description) VALUES ($1, $2) RETURNING *',
     [name, description ?? null]
   );
   return rows[0];
 };
 
-const update = async (id, { name, description }) => {
-  const { rows } = await pool.query(
+const update = async (id, { name, description }, actorId) => {
+  const { rows } = await queryAs(actorId, 
     `UPDATE categories
         SET name        = COALESCE($1, name),
             description = COALESCE($2, description)
@@ -35,8 +36,8 @@ const update = async (id, { name, description }) => {
   return rows[0] || null;
 };
 
-const remove = async (id) => {
-  const { rows } = await pool.query(
+const remove = async (id, actorId) => {
+  const { rows } = await queryAs(actorId, 
     'DELETE FROM categories WHERE id = $1 RETURNING *',
     [id]
   );

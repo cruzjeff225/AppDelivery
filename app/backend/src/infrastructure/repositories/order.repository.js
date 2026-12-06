@@ -1,4 +1,5 @@
 const database = require('../config/database.config');
+const { setActor } = require('../database/audit-context');
 
 const fail = (status, message) => Object.assign(new Error(message), { status });
 const money = (cents) => (cents / 100).toFixed(2);
@@ -8,6 +9,7 @@ const create = async (userId, key, input) => {
   const client = await database.getClient();
   try {
     await client.query('BEGIN');
+    await setActor(client, userId);
     // The unique key also serializes simultaneous retries of the same checkout.
     const inserted = await client.query(
       `INSERT INTO orders (user_id, idempotency_key, request_payload)
@@ -150,6 +152,7 @@ const findById = (id) => withClient(async (client) => {
 const changeStatus = (id, changedBy, decide) => withClient(async (client) => {
   try {
     await client.query('BEGIN');
+    await setActor(client, changedBy);
     const { rows: [row] } = await client.query('SELECT * FROM orders WHERE id = $1 FOR UPDATE', [id]);
     const result = decide(row || null);
     await client.query(
@@ -186,6 +189,7 @@ const changeStatus = (id, changedBy, decide) => withClient(async (client) => {
 const assign = (id, changedBy, decide) => withClient(async (client) => {
   try {
     await client.query('BEGIN');
+    await setActor(client, changedBy);
     const { rows: [row] } = await client.query('SELECT * FROM orders WHERE id = $1 FOR UPDATE', [id]);
     const result = decide(row || null);
     await client.query(

@@ -1,4 +1,5 @@
 const pool = require('../config/database.config');
+const { queryAs } = require('../database/audit-context');
 
 const findAll = async (categoryId) => {
   const base = `
@@ -35,8 +36,8 @@ const findById = async (id) => {
   return rows[0] || null;
 };
 
-const create = async ({ category_id, name, description, price, image_path }) => {
-  const { rows } = await pool.query(
+const create = async ({ category_id, name, description, price, image_path }, actorId) => {
+  const { rows } = await queryAs(actorId, 
     `INSERT INTO products (category_id, name, description, price, image_path)
           VALUES ($1, $2, $3, $4, $5)
      RETURNING *`,
@@ -45,8 +46,8 @@ const create = async ({ category_id, name, description, price, image_path }) => 
   return rows[0];
 };
 
-const update = async (id, { category_id, name, description, price, image_path, is_available }) => {
-  const { rows } = await pool.query(
+const update = async (id, { category_id, name, description, price, image_path, is_available }, actorId) => {
+  const { rows } = await queryAs(actorId, 
     `UPDATE products
         SET category_id  = COALESCE($1, category_id),
             name         = COALESCE($2, name),
@@ -70,8 +71,8 @@ const update = async (id, { category_id, name, description, price, image_path, i
   return rows[0] || null;
 };
 
-const remove = async (id) => {
-  const { rows } = await pool.query(
+const remove = async (id, actorId) => {
+  const { rows } = await queryAs(actorId, 
     'DELETE FROM products WHERE id = $1 RETURNING *',
     [id]
   );

@@ -21,7 +21,7 @@ const create = async (req, res) => {
   if (errors.length) throw new ValidationError(errors);
 
   const image_path = req.file ? req.file.filename : null;
-  const product = await productRepo.create({ ...req.body, image_path });
+  const product = await productRepo.create({ ...req.body, image_path }, req.user.id);
   res.status(201).json(product);
 };
 
@@ -31,13 +31,13 @@ const update = async (req, res) => {
 
   const image_path = req.file ? req.file.filename : undefined;
   const data = image_path ? { ...req.body, image_path } : req.body;
-  const product = await productRepo.update(req.params.id, data);
+  const product = await productRepo.update(req.params.id, data, req.user.id);
   if (!product) throw new NotFoundError('Producto no encontrado');
   res.json(product);
 };
 
 const remove = async (req, res) => {
-  const product = await productRepo.remove(req.params.id);
+  const product = await productRepo.remove(req.params.id, req.user.id);
   if (!product) throw new NotFoundError('Producto no encontrado');
   res.json({ message: 'Producto eliminado', product });
 };
