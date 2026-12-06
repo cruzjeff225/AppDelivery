@@ -8,8 +8,6 @@ on:
   schedule:
     - cron: '0 8 * * *' # 08:00 UTC = 02:00 en El Salvador
   workflow_dispatch:
-  push:
-    branches: [feature/auditoria-drp]
 
 permissions:
   contents: read
