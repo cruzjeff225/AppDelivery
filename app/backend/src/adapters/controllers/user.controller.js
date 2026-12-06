@@ -28,7 +28,7 @@ const create = async (req, res) => {
   if (existing) throw new ConflictError('El correo electrónico ya está registrado.');
 
   const hashed = await bcrypt.hash(password, SALT_ROUNDS);
-  const user = await userRepo.create({ name, email, phone, password: hashed, role });
+  const user = await userRepo.create({ name, email, phone, password: hashed, role }, req.user.id);
   return res.status(201).json(user);
 };
 
@@ -54,13 +54,13 @@ const update = async (req, res) => {
     phone,
     role: role || existing.role,
     password: hashedPassword,
-  });
+  }, req.user.id);
 
   return res.json(updatedUser);
 };
 
 const remove = async (req, res) => {
-  const removed = await userRepo.remove(req.params.id);
+  const removed = await userRepo.remove(req.params.id, req.user.id);
   if (!removed) throw new NotFoundError('Usuario no encontrado');
   return res.json({ message: 'Usuario eliminado correctamente', id: req.params.id });
 };

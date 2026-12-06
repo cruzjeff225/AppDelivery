@@ -1,4 +1,5 @@
 const pool = require('../config/database.config');
+const { queryAs } = require('../database/audit-context');
 
 const findByProduct = async (productId) => {
   const { rows } = await pool.query(
@@ -16,8 +17,8 @@ const getTotalByProduct = async (productId) => {
   return parseInt(rows[0].total, 10);
 };
 
-const create = async ({ product_id, lot_number, quantity, entry_date, expiry_date }) => {
-  const { rows } = await pool.query(
+const create = async ({ product_id, lot_number, quantity, entry_date, expiry_date }, actorId) => {
+  const { rows } = await queryAs(actorId, 
     `INSERT INTO stock (product_id, lot_number, quantity, entry_date, expiry_date)
           VALUES ($1, $2, $3, $4, $5)
      RETURNING *`,
@@ -26,8 +27,8 @@ const create = async ({ product_id, lot_number, quantity, entry_date, expiry_dat
   return rows[0];
 };
 
-const remove = async (lotId) => {
-  const { rows } = await pool.query(
+const remove = async (lotId, actorId) => {
+  const { rows } = await queryAs(actorId, 
     'DELETE FROM stock WHERE id = $1 RETURNING *',
     [lotId]
   );

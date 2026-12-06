@@ -19,7 +19,7 @@ const addLot = async (req, res) => {
   if (errors.length) throw new ValidationError(errors);
 
   try {
-    const lot = await stockRepo.create({ ...req.body, product_id: req.params.product_id });
+    const lot = await stockRepo.create({ ...req.body, product_id: req.params.product_id }, req.user.id);
     res.status(201).json(lot);
   } catch (err) {
     if (err.code === '23503') throw new NotFoundError('Producto no encontrado');
@@ -28,7 +28,7 @@ const addLot = async (req, res) => {
 };
 
 const removeLot = async (req, res) => {
-  const lot = await stockRepo.remove(req.params.lot_id);
+  const lot = await stockRepo.remove(req.params.lot_id, req.user.id);
   if (!lot) throw new NotFoundError('Lote no encontrado');
   res.json({ message: 'Lote eliminado', lot });
 };
